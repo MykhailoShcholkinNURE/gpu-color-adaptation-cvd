@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Система адаптації зображень для людей з CVD
+title Колірна адаптація — розширений режим
 
 if exist ".venv\Scripts\activate.bat" (
     call .venv\Scripts\activate.bat
@@ -10,10 +10,10 @@ if exist ".venv\Scripts\activate.bat" (
     echo.
 )
 
-python gui_app_comparison.py
+python run_full.py
 if errorlevel 1 (
     echo.
     echo [ПОМИЛКА] Застосунок завершився з помилкою.
-    echo Запустіть діагностику:  python check_env.py
+    echo Запустіть діагностику:  python tools\check_env.py
     pause
 )

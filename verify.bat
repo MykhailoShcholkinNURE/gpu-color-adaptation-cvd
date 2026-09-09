@@ -9,6 +9,6 @@ if exist ".venv\Scripts\activate.bat" (
     echo.
 )
 
-python verify_algorithms.py
+python tools\verify_algorithms.py
 echo.
 pause

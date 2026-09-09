@@ -16,6 +16,16 @@ import subprocess
 import sys
 import threading
 
+# Per-monitor DPI awareness must be claimed before anything else touches
+# it: OpenCV (pulled in by the engine) settles for system awareness, and
+# Qt then cannot upgrade it, which leaves the interface bitmap-stretched
+# on a scaled display.
+if sys.platform == 'win32':
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
+    except Exception:
+        pass
+
 import numpy as np
 from PySide6.QtCore import (QObject, QPoint, QRect, Qt, QTimer, Signal)
 from PySide6.QtGui import (QAction, QActionGroup, QBrush, QColor, QCursor,
@@ -641,6 +651,7 @@ class FilterBridge(QObject):
     status = Signal(str)
     stopped = Signal()
     alpha = Signal(float)
+    hotkey = Signal()
 
 
 class TrayApp(QObject):
@@ -659,6 +670,9 @@ class TrayApp(QObject):
         self.bridge.status.connect(self._on_status)
         self.bridge.stopped.connect(self._on_stopped)
         self.bridge.alpha.connect(self._on_alpha)
+        # Queued signal, not QTimer: a timer started from the hotkey
+        # thread is not delivered reliably to the GUI thread.
+        self.bridge.hotkey.connect(self.toggle_filter)
 
         self.settings_window = SettingsWindow(self.settings, self.filter)
         self.settings_window.changed.connect(self._sync_menu)
@@ -671,7 +685,7 @@ class TrayApp(QObject):
         self._build_menu()
         self.tray.show()
 
-        self.hotkey = HotkeyThread(self.bridge_hotkey)
+        self.hotkey = HotkeyThread(self.bridge.hotkey.emit)
         self.hotkey.start()
 
         if not self.settings.setup_done:
@@ -772,10 +786,6 @@ class TrayApp(QObject):
             self.open_settings()
 
     # -- actions -------------------------------------------------------
-    def bridge_hotkey(self):
-        # Called from the hotkey thread: hop onto the GUI thread first.
-        QTimer.singleShot(0, self.toggle_filter)
-
     def toggle_filter(self):
         if self.filter.running:
             self.stop_filter()

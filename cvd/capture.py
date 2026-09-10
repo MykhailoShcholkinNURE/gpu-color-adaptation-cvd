@@ -13,6 +13,8 @@ from .log import log
 _GWL_EXSTYLE = -20
 _WDA_EXCLUDEFROMCAPTURE = 0x00000011
 _WS_EX_TRANSPARENT = 0x00000020
+_WS_EX_LAYERED = 0x00080000
+_LWA_ALPHA = 0x00000002
 _WS_EX_TOOLWINDOW = 0x00000080
 _WS_EX_NOACTIVATE = 0x08000000
 _HWND_TOPMOST, _HWND_NOTOPMOST = -1, -2
@@ -207,21 +209,34 @@ def find_own_window(title):
     return result[0] if result else None
 
 
+def _set_window_pos(hwnd, insert_after):
+    """SetWindowPos with explicit pointer types.
+
+    HWND_TOPMOST is (HWND)-1. Passed as a plain Python int, ctypes widens
+    it to a 32-bit -1, which on x64 is not the same pointer at all: the
+    call then silently does nothing and the overlay never becomes
+    topmost, so any window dragged over it hides the filter.
+    """
+    user32 = ctypes.windll.user32
+    user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                    ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, ctypes.c_uint]
+    user32.SetWindowPos.restype = ctypes.c_bool
+    return bool(user32.SetWindowPos(
+        ctypes.c_void_p(hwnd), ctypes.c_void_p(insert_after), 0, 0, 0, 0,
+        _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE))
+
+
 def assert_topmost(hwnd):
     """Re-assert HWND_TOPMOST without activating the window."""
-    ctypes.windll.user32.SetWindowPos(
-        hwnd, _HWND_TOPMOST, 0, 0, 0, 0,
-        _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE)
+    return _set_window_pos(hwnd, _HWND_TOPMOST)
 
 
 def insert_below(hwnd, above_hwnd):
     """Keep hwnd topmost but directly below another window."""
-    user32 = ctypes.windll.user32
-    if above_hwnd and user32.IsWindow(above_hwnd):
-        user32.SetWindowPos(hwnd, above_hwnd, 0, 0, 0, 0,
-                            _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE)
-    else:
-        assert_topmost(hwnd)
+    if above_hwnd and ctypes.windll.user32.IsWindow(above_hwnd):
+        return _set_window_pos(hwnd, above_hwnd)
+    return assert_topmost(hwnd)
 
 
 def exclude_from_capture(hwnd, click_through=False):
@@ -232,13 +247,16 @@ def exclude_from_capture(hwnd, click_through=False):
     panels are excluded too, so the user sees the real panel rather than
     a colour-filtered copy of it.
 
-    WS_EX_LAYERED must NOT be set here, even though overlays commonly
-    carry it: Windows starts the layered surface at alpha 0, so the
-    window turns invisible until something forces a full repaint. That
-    made the overlay appear only after another window was opened, and
-    left the settings panel as an empty transparent frame. Neither the
-    capture exclusion nor click-through needs it - WS_EX_TRANSPARENT
-    alone makes the window transparent to mouse hit-testing.
+    Click-through needs WS_EX_LAYERED together with WS_EX_TRANSPARENT.
+    Measured, not assumed: with WS_EX_TRANSPARENT alone a synthetic
+    click on a button under the overlay never arrives and the screen
+    becomes unusable. The layered surface must then be given an explicit
+    alpha, because Windows creates it at alpha 0 - that is what made the
+    overlay invisible until another window forced a repaint, and it left
+    the settings panel an empty transparent frame.
+
+    Control panels get no extra styles at all: they must stay clickable
+    and Qt renders a layered window as an empty frame.
     """
     user32 = ctypes.windll.user32
     if click_through:
@@ -246,8 +264,10 @@ def exclude_from_capture(hwnd, click_through=False):
         # NOACTIVATE: the overlay must never steal activation, so
         # clicking "through" it does not disturb the z-order.
         # TOOLWINDOW keeps it out of Alt+Tab and the taskbar.
-        ex |= _WS_EX_TRANSPARENT | _WS_EX_NOACTIVATE | _WS_EX_TOOLWINDOW
+        ex |= (_WS_EX_LAYERED | _WS_EX_TRANSPARENT | _WS_EX_NOACTIVATE
+               | _WS_EX_TOOLWINDOW)
         user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, ex)
+        user32.SetLayeredWindowAttributes(hwnd, 0, 255, _LWA_ALPHA)
     assert_topmost(hwnd)
     return bool(user32.SetWindowDisplayAffinity(hwnd,
                                                 _WDA_EXCLUDEFROMCAPTURE))
@@ -259,7 +279,5 @@ def restore_capture(hwnd):
     Applied to control panels once the filter stops, so the user can
     take an ordinary screenshot of the interface again.
     """
-    user32 = ctypes.windll.user32
-    user32.SetWindowDisplayAffinity(hwnd, 0)          # WDA_NONE
-    user32.SetWindowPos(hwnd, _HWND_NOTOPMOST, 0, 0, 0, 0,
-                        _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE)
+    ctypes.windll.user32.SetWindowDisplayAffinity(hwnd, 0)     # WDA_NONE
+    _set_window_pos(hwnd, _HWND_NOTOPMOST)

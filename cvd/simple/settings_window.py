@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox,
 from .. import capture, color, gpu
 from .icons import make_icon
 from .system import HOTKEY_TEXT, autostart_enabled, keep_above_filter, \
-    set_autostart
+    release_from_filter, set_autostart
 
 APP_NAME = "Колірна адаптація"
 
@@ -264,3 +264,7 @@ class SettingsWindow(QWidget):
         # stays, which is the whole point of the simple mode.
         event.ignore()
         self.hide()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        release_from_filter(self, self.filter)

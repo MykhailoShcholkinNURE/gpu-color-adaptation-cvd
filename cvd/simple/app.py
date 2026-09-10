@@ -17,14 +17,14 @@ from PySide6.QtGui import QAction, QActionGroup, QCursor
 from PySide6.QtWidgets import (QApplication, QMenu, QMessageBox,
                                QSystemTrayIcon)
 
-from .. import color, gpu
+from .. import capture, color, gpu
 from ..screen_filter import ScreenFilter
 from ..settings import Settings
 from .icons import make_icon
 from .screening_ui import TestDialog
 from .settings_window import APP_NAME, SettingsWindow
 from .system import (HOTKEY_TEXT, HotkeyThread, autostart_enabled,
-                     refresh_autostart, set_autostart)
+                     keep_above_filter, refresh_autostart, set_autostart)
 
 ALPHA_PRESETS = (("Слабка", 0.6), ("Помірна", 1.0), ("Сильна", 1.6))
 SEVERITY_PRESETS = (("Легкий (0.25)", 0.25), ("Помірний (0.50)", 0.50),
@@ -54,7 +54,7 @@ class TrayApp(QObject):
             on_stopped=self.bridge.stopped.emit,
             on_alpha=self.bridge.alpha.emit)
         self.bridge.status.connect(self._on_status)
-        self.bridge.stopped.connect(self._sync)
+        self.bridge.stopped.connect(self._on_filter_stopped)
         self.bridge.alpha.connect(self._on_alpha)
         # Queued signal, not QTimer: a timer started from the hotkey
         # thread is not delivered reliably to the GUI thread.
@@ -116,6 +116,9 @@ class TrayApp(QObject):
             lambda: self._set('auto_alpha', True))
         gain_menu.addAction(self.auto_action)
 
+        self.monitor_menu = self.menu.addMenu("Монітор")
+        self._fill_monitor_menu()
+
         self._build_demo_menu()
 
         self.menu.addSeparator()
@@ -144,6 +147,22 @@ class TrayApp(QObject):
 
         self.tray.setContextMenu(self.menu)
         self._sync()
+
+    def _fill_monitor_menu(self):
+        """Rebuild the display list; it changes when monitors are plugged."""
+        self.monitor_menu.clear()
+        self.monitor_group = QActionGroup(self.monitor_menu)
+        self.monitor_actions = []
+        for i, label in enumerate(capture.monitor_labels()):
+            act = QAction(label, self.monitor_group, checkable=True)
+            act.triggered.connect(
+                lambda _=False, idx=i: self._set_monitor(idx))
+            self.monitor_menu.addAction(act)
+            self.monitor_actions.append(act)
+        self.monitor_menu.addSeparator()
+        refresh = QAction("Оновити список", self.monitor_menu)
+        refresh.triggered.connect(self.refresh_monitors)
+        self.monitor_menu.addAction(refresh)
 
     def _build_demo_menu(self):
         """Modes for demonstrations: simulation, verification, severity."""
@@ -209,6 +228,8 @@ class TrayApp(QObject):
             act.setChecked(abs(float(s.severity) - value) < 0.01)
         self.clahe_action.setChecked(bool(s.clahe))
         self.modulate_action.setChecked(bool(s.modulate))
+        for i, act in enumerate(self.monitor_actions):
+            act.setChecked(i == int(s.monitor_idx))
 
         self.tray.setIcon(make_icon(running))
         mode_note = "" if s.mode == "Дальтонізація" else f", {s.mode.lower()}"
@@ -234,6 +255,27 @@ class TrayApp(QObject):
         self.settings.auto_alpha = False
         self._set('alpha', float(value))
 
+    def _set_monitor(self, idx):
+        self.settings.monitor_idx = idx
+        self.settings.save()
+        # The camera is bound to one output when capture starts, so the
+        # change only reaches the screen after a restart of the filter.
+        if self.filter.running:
+            self.filter.stop()
+            QTimer.singleShot(800, self.filter.start)
+        self.settings_window._load()
+        self._sync()
+
+    def refresh_monitors(self):
+        # Reloading dxcam while it is duplicating an output would leave a
+        # dangling interface, so the filter stops first.
+        if self.filter.running:
+            self.stop_filter()
+        capture.reload_dxcam()
+        self._fill_monitor_menu()
+        self.settings_window.refresh_monitors()
+        self._sync()
+
     def reset_demo(self):
         s = self.settings
         s.mode = "Дальтонізація"
@@ -256,6 +298,10 @@ class TrayApp(QObject):
         self.filter.start()
         self.settings.start_filter_on_launch = True
         self.settings.save()
+        if self.settings_window.isVisible():
+            # An open panel has to rise above the overlay that is about
+            # to cover the screen.
+            keep_above_filter(self.settings_window, self.filter)
         self._sync()
         self.tray.showMessage(
             APP_NAME,
@@ -269,6 +315,12 @@ class TrayApp(QObject):
 
     def _on_status(self, text):
         self.settings_window.set_status(text)
+
+    def _on_filter_stopped(self):
+        if self.settings_window.isVisible():
+            # Filter is down: the panel goes back to an ordinary window.
+            keep_above_filter(self.settings_window, self.filter)
+        self._sync()
 
     def _on_alpha(self, value):
         self.settings_window._load()

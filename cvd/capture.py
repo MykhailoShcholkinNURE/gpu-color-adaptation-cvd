@@ -12,11 +12,10 @@ from .log import log
 # Window styles used by the fullscreen overlay and the control panels.
 _GWL_EXSTYLE = -20
 _WDA_EXCLUDEFROMCAPTURE = 0x00000011
-_WS_EX_LAYERED = 0x00080000
 _WS_EX_TRANSPARENT = 0x00000020
 _WS_EX_TOOLWINDOW = 0x00000080
 _WS_EX_NOACTIVATE = 0x08000000
-_HWND_TOPMOST = -1
+_HWND_TOPMOST, _HWND_NOTOPMOST = -1, -2
 _SWP_NOMOVE, _SWP_NOSIZE, _SWP_NOACTIVATE = 0x0002, 0x0001, 0x0010
 
 
@@ -176,6 +175,38 @@ def create_camera(monitor_idx=0):
     return None, None, None
 
 
+def find_own_window(title):
+    """Find a window with this title that belongs to THIS process.
+
+    Both applications name their overlay the same way, and the tray can
+    launch the workbench, so a plain FindWindowW may hand back the other
+    process's overlay - which would then be styled and raised instead of
+    ours, leaving the real overlay unstyled and invisible.
+    """
+    import ctypes.wintypes as wt
+    user32 = ctypes.windll.user32
+    own_pid = ctypes.windll.kernel32.GetCurrentProcessId()
+    result = []
+
+    def cb(hwnd, lparam):
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length:
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            if buf.value == title:
+                pid = wt.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if pid.value == own_pid:
+                    result.append(hwnd)
+                    return False
+        return True
+
+    proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p,
+                              ctypes.c_void_p)(cb)
+    user32.EnumWindows(proc, 0)
+    return result[0] if result else None
+
+
 def assert_topmost(hwnd):
     """Re-assert HWND_TOPMOST without activating the window."""
     ctypes.windll.user32.SetWindowPos(
@@ -200,15 +231,35 @@ def exclude_from_capture(hwnd, click_through=False):
     feedback loop saturates the screen within a few frames. Control
     panels are excluded too, so the user sees the real panel rather than
     a colour-filtered copy of it.
+
+    WS_EX_LAYERED must NOT be set here, even though overlays commonly
+    carry it: Windows starts the layered surface at alpha 0, so the
+    window turns invisible until something forces a full repaint. That
+    made the overlay appear only after another window was opened, and
+    left the settings panel as an empty transparent frame. Neither the
+    capture exclusion nor click-through needs it - WS_EX_TRANSPARENT
+    alone makes the window transparent to mouse hit-testing.
     """
     user32 = ctypes.windll.user32
-    ex = user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
-    ex |= _WS_EX_LAYERED | _WS_EX_TOOLWINDOW
     if click_through:
+        ex = user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
         # NOACTIVATE: the overlay must never steal activation, so
         # clicking "through" it does not disturb the z-order.
-        ex |= _WS_EX_TRANSPARENT | _WS_EX_NOACTIVATE
-    user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, ex)
+        # TOOLWINDOW keeps it out of Alt+Tab and the taskbar.
+        ex |= _WS_EX_TRANSPARENT | _WS_EX_NOACTIVATE | _WS_EX_TOOLWINDOW
+        user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, ex)
     assert_topmost(hwnd)
     return bool(user32.SetWindowDisplayAffinity(hwnd,
                                                 _WDA_EXCLUDEFROMCAPTURE))
+
+
+def restore_capture(hwnd):
+    """Undo exclude_from_capture: capturable and no longer topmost.
+
+    Applied to control panels once the filter stops, so the user can
+    take an ordinary screenshot of the interface again.
+    """
+    user32 = ctypes.windll.user32
+    user32.SetWindowDisplayAffinity(hwnd, 0)          # WDA_NONE
+    user32.SetWindowPos(hwnd, _HWND_NOTOPMOST, 0, 0, 0, 0,
+                        _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE)

@@ -122,13 +122,31 @@ def keep_above_filter(widget, screen_filter):
 
     The overlay is fullscreen and topmost, so a normal window would be
     hidden behind it; excluding this one from capture (and telling the
-    filter to stay below it) keeps it readable and clickable.
+    filter to stay below it) keeps it readable and clickable. While the
+    filter is off the window stays ordinary, so screenshots of the
+    interface still work.
     """
     if sys.platform != 'win32':
         return
     try:
         hwnd = int(widget.winId())
-        capture.exclude_from_capture(hwnd, click_through=False)
         screen_filter.panel_hwnd = hwnd
+        if screen_filter.running:
+            capture.exclude_from_capture(hwnd, click_through=False)
+        else:
+            capture.restore_capture(hwnd)
     except Exception as e:
         log(f"panel exclusion failed: {e}")
+
+
+def release_from_filter(widget, screen_filter):
+    """Undo keep_above_filter when the window is closed."""
+    if sys.platform != 'win32':
+        return
+    try:
+        hwnd = int(widget.winId())
+        if screen_filter.panel_hwnd == hwnd:
+            screen_filter.panel_hwnd = None
+        capture.restore_capture(hwnd)
+    except Exception as e:
+        log(f"panel restore failed: {e}")

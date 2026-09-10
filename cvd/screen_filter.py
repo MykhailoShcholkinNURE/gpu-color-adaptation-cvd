@@ -370,7 +370,7 @@ class ScreenFilter:
                 show_acc += (time.perf_counter() - t0) * 1000.0
 
                 if overlay_hwnd is None:
-                    hwnd = ctypes.windll.user32.FindWindowW(None, win)
+                    hwnd = capture.find_own_window(win)
                     if hwnd:
                         overlay_hwnd = hwnd
                         ok = capture.exclude_from_capture(hwnd,

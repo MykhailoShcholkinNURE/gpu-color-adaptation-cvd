@@ -103,7 +103,8 @@ def main():
             import cupy as cp
         except ImportError:
             print(f"  [  --  ] {'cupy':<22} не встановлено")
-            print("            -> pip install cupy-cuda12x (для CUDA 12.x)")
+            print("            -> python tools\\install_gpu.py "
+                  "(підбере збірку під версію CUDA)")
             return
         build = getattr(cp, '__version__', '?')
         print(f"  [OK]      {'cupy (імпорт)':<22} v{build}")
@@ -130,11 +131,8 @@ def main():
                   "CUDA.")
             if driver_cuda:
                 major = driver_cuda.split('.')[0]
-                pkg = 'cupy-cuda12x' if major in ('12', '13') \
-                    else f'cupy-cuda{major}x'
-                print(f"            -> Виправлення: pip uninstall -y cupy "
-                      f"cupy-cuda11x cupy-cuda12x")
-                print(f"                            pip install {pkg}")
+                print(f"            -> Виправлення: python tools\\install_gpu.py "
+                      f"(драйвер підтримує CUDA {major}.x)")
             else:
                 print("            -> GPU не виявлено: працюйте в режимі "
                       "CPU (усе працює, лише повільніше).")
@@ -150,8 +148,8 @@ def main():
     print()
     if ok:
         print("Обов'язкові компоненти на місці — застосунок запуститься.")
-        print("Запуск простого режиму:     run_tray.bat")
-        print("Запуск розширеного режиму:  run.bat")
+        print("Запуск простого режиму:     pythonw run_tray.py")
+        print("Запуск розширеного режиму:  python run_full.py")
     else:
         print("Є проблеми з обов'язковими компонентами (див. вище).")
     print()

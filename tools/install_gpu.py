@@ -7,7 +7,7 @@
      Їх дає або CUDA Toolkit, або окремі pip-пакети NVIDIA.
      Помилка 'Failure finding "curand*.dll"' — саме про це.
 
-Запуск:  python install_gpu.py
+Запуск:  python tools/install_gpu.py
 """
 
 import re
@@ -128,7 +128,7 @@ def main():
     print("     https://developer.nvidia.com/cuda-downloads")
     print(f"     Потрібна версія {libs_key}.x — вона задає CUDA_PATH")
     print("     і кладе всі потрібні DLL у систему.")
-    print("  2. Після встановлення перезапустіть setup.bat.")
+    print("  2. Після встановлення запустіть python tools\\install_gpu.py ще раз.")
     print("  3. Якщо GPU не потрібен — просто працюйте в режимі CPU:")
     print("     застосунок повністю функціональний, лише повільніший.")
     return 1

@@ -25,8 +25,7 @@ except ImportError:
     print("\n[ПОМИЛКА] Не знайдено бібліотеку numpy.\n"
           "Скрипт треба запускати у віртуальному середовищі проєкту:\n\n"
           "    .venv\\Scripts\\activate\n"
-          "    python tools\\verify_algorithms.py\n\n"
-          "Або просто двічі клацнути verify.bat\n")
+          "    python tools\\verify_algorithms.py\n")
     raise SystemExit(1)
 
 from cvd import color                                      # noqa: E402

@@ -27,7 +27,19 @@ class CVDStaircase:
     S_START, S_MIN, S_MAX = 0.35, 0.02, 0.45
     STEP_DOWN, STEP_UP = 0.65, 1.8          # ~70%-correct staircase
     MAX_TRIALS, MAX_REVERSALS = 12, 5
-    T_NORM, T_SEV1 = 0.05, 0.35             # threshold -> severity mapping
+    # Threshold -> severity, calibrated per axis on simulated observers
+    # (tools/experiments.py, experiment 4): the threshold grows roughly
+    # exponentially with severity, ln(t) = ln(t0) + k*s, and the tritan
+    # axis responds far more weakly (k = 1.18 against ~2.1), so a single
+    # linear mapping underestimated everything but full dichromacy.
+    SEVERITY_FIT = {'protan': (0.029, 2.11),
+                    'deutan': (0.025, 2.16),
+                    'tritan': (0.030, 1.18)}
+    # Decision threshold for "no impairment": the 95th percentile of the
+    # largest axis threshold over simulated normal observers, i.e. a
+    # deliberate 5% false-positive rate. Deciding by severity value
+    # instead would call one normal observer in four impaired.
+    NORMAL_CUTOFF = 0.09
     LUM_JITTER = 0.28
     DOTS_PER_PATCH = 130
 
@@ -92,17 +104,17 @@ class CVDStaircase:
         if self.axis_idx < len(self.AXES):
             self._start_axis()
 
-    def severity_of(self, threshold):
-        return float(np.clip((threshold - self.T_NORM)
-                             / (self.T_SEV1 - self.T_NORM), 0, 1))
+    def severity_of(self, threshold, axis):
+        t0, k = self.SEVERITY_FIT[axis]
+        return float(np.clip(np.log(max(threshold, 1e-4) / t0) / k, 0, 1))
 
     def result(self):
         """(cvd_type, severity, alpha, normal_vision, per-axis severities)."""
-        severities = {a: self.severity_of(t)
+        severities = {a: self.severity_of(t, a)
                       for a, t in self.thresholds.items()}
         best = max(severities, key=severities.get)
         sev = severities[best]
-        if sev < 0.15:
+        if max(self.thresholds.values()) < self.NORMAL_CUTOFF:
             return best, 0.0, 1.0, True, severities
         alpha = 0.8 if sev < 0.35 else (1.0 if sev < 0.7 else 1.2)
         return best, round(sev, 2), alpha, False, severities

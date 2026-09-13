@@ -1,22 +1,19 @@
-# Обов'язкові залежності
 # Встановлення:  pip install -r requirements.txt
+
 numpy>=1.24,<3
 opencv-python>=4.8
 pillow>=10.0
 
-# Простий (трейовий) режим: cvd_tray.py. LGPL-збірка Qt for Python,
-# на відміну від PyQt не накладає GPL-обмежень на сам проєкт.
+# Інтерфейс простого режиму (LGPL; на відміну від PyQt не накладає
+# GPL-обмежень на проєкт)
 PySide6-Essentials>=6.6
 
-# Захоплення екрана (лише Windows; потрібне для фільтра в реальному часі)
+# Захоплення екрана для фільтра в реальному часі (лише Windows)
 dxcam>=0.0.5 ; sys_platform == "win32"
 
-# --- ОПЦІЙНО: прискорення на GPU -------------------------------------
-# CuPy ставиться ОКРЕМО, бо пакет залежить від версії CUDA Toolkit.
-# Перевірте версію:  nvcc --version   або   nvidia-smi
-#   CUDA 12.x ->  pip install cupy-cuda12x
-#   CUDA 11.x ->  pip install cupy-cuda11x
-# Без CuPy застосунок працює на CPU (повільніше, але повністю робочий).
-#
-# Numba CUDA потрібна лише для методу "Попіксельний" на GPU:
-#   pip install numba
+# Рисунки дослідницьких експериментів (tools/experiments.py)
+matplotlib>=3.7
+
+# GPU-прискорення ставиться окремо, бо збірка CuPy залежить від версії
+# CUDA:  python tools/install_gpu.py   (див. README). Без нього все
+# працює на CPU.

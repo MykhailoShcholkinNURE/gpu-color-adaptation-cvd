@@ -94,112 +94,52 @@ CUDA, інакше процес переходить на дискретний G
 
 ## Встановлення
 
-### Автоматичне
+Потрібен Python 3.10–3.12 з [python.org](https://www.python.org/downloads/)
+(під час встановлення позначити **«Add Python to PATH»**).
 
 ```bat
-setup.bat
-```
-
-Скрипт створює віртуальне середовище, ставить обов'язкові пакети,
-визначає версію CUDA і встановлює відповідну збірку CuPy.
-
-### Покрокове
-
-**1. Python.** Потрібен Python 3.10–3.12 з
-[python.org](https://www.python.org/downloads/). Під час встановлення
-обов'язково позначити **«Add Python to PATH»**. Перевірка:
-
-```bat
-python --version
-```
-
-**2. Віртуальне середовище та обов'язкові пакети.**
-
-```bat
+git clone https://github.com/OBnure/gpu-color-adaptation-cvd.git
+cd gpu-color-adaptation-cvd
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scriptsctivate
 pip install -r requirements.txt
 ```
 
-Встановляться: `numpy`, `opencv-python`, `pillow`, `dxcam` (захоплення
-екрана) і `PySide6-Essentials` (інтерфейс простого режиму). Бібліотека
-`tkinter`, потрібна розширеному режиму, входить до складу Python.
+На цьому етапі застосунок уже повністю працює — у режимі CPU.
 
-**3. Прискорення на GPU (опційно, але бажано).**
-
-Спершу дізнатися версію CUDA:
-
-```bat
-nvidia-smi
-```
-
-Далі поставити відповідну збірку CuPy:
-
-| Версія CUDA у `nvidia-smi` | Команда |
-|---|---|
-| 13.x | `pip install cupy-cuda13x` |
-| 12.x | `pip install cupy-cuda12x` |
-| 11.x | `pip install cupy-cuda11x` |
-| немає NVIDIA GPU | нічого не ставити — працює режим CPU |
-
-Або автоматично, скрипт сам визначить версію:
+**GPU-прискорення (NVIDIA, опційно, але потрібне для 4K у реальному часі):**
 
 ```bat
 python tools\install_gpu.py
 ```
 
-**Важливий нюанс:** пакет CuPy **не містить** самих бібліотек CUDA.
-Якщо після встановлення з'являється помилка на кшталт
-`Failure finding "curand64*.dll"`, потрібні бібліотеки доставляються
-командою:
+Скрипт визначає версію CUDA драйвера (`nvidia-smi`) і ставить відповідну
+збірку CuPy разом із бібліотеками CUDA, яких у самому пакеті CuPy немає.
+Вручну це `pip install cupy-cuda13x` або `cupy-cuda12x` плюс пакети
+`nvidia-cuda-runtime-cu13`, `nvidia-curand-cu13`, `nvidia-cublas-cu13`
+(для CUDA 12 — з суфіксом `-cu12`). Для методу «Попіксельний» на GPU
+додатково `pip install numba`.
+
+**Перевірка:**
 
 ```bat
-pip install nvidia-cuda-runtime-cu13 nvidia-curand-cu13 nvidia-cublas-cu13
-```
-
-(для CUDA 12 — з суфіксом `-cu12`). Саме це і робить
-`tools\install_gpu.py`.
-
-**4. Додатково (лише для методу «Попіксельний» на GPU):**
-
-```bat
-pip install numba
-```
-
-**5. Перевірка встановлення.**
-
-```bat
-python tools\check_env.py
-```
-
-Скрипт показує стан кожного компонента, версію драйвера, версію Windows
-і перелік виходів DXGI та підказує, чого бракує.
-
-Перевірка того, що алгоритми відповідають математичній моделі:
-
-```bat
-verify.bat
+python tools\check_env.py           стан пакетів, драйвера, виходів DXGI
+python toolserify_algorithms.py   відповідність коду математичній моделі
 ```
 
 ---
 
 ## Запуск
 
-```bat
-run_tray.bat     простий режим (область сповіщень)
-run.bat          розширений режим (порівняння 2×2)
-```
-
-Без пакетних файлів:
+З активованим середовищем (`.venv\Scriptsctivate`):
 
 ```bat
-.venv\Scripts\activate
-pythonw run_tray.py
-python run_full.py
+pythonw run_tray.py      простий режим — значок в області сповіщень
+python run_full.py       розширений режим — вікно порівняння 2×2
 ```
 
 Гаряча клавіша `Ctrl+Alt+C` вмикає й вимикає фільтр незалежно від того,
-яке вікно активне.
+яке вікно активне. Автозапуск разом із Windows вмикається в меню значка.
 
 ---
 
@@ -259,8 +199,8 @@ tools/
   verify_algorithms.py      числова перевірка відповідності моделі
   stimuli.py                генератор інтерфейсних стимулів
   experiments.py            експерименти та рисунки
-samples/                    приклади зображень для перевірки
-run_tray.py / run_full.py   точки входу
+samples/                    приклад інтерфейсу для розширеного режиму
+run_tray.py / run_full.py   точки входу двох режимів
 ```
 
 Обидва застосунки — це інтерфейси над пакетом `cvd`: матриці, CUDA-ядра,
@@ -272,8 +212,7 @@ run_tray.py / run_full.py   точки входу
 ## Типові проблеми
 
 **`ModuleNotFoundError: No module named 'cv2'`**
-Не активоване віртуальне середовище. Виконайте `.venv\Scripts\activate`
-або запускайте через `run.bat` / `run_tray.bat`.
+Не активоване віртуальне середовище. Виконайте `.venv\Scripts\activate`.
 
 **`Failure finding "curand64*.dll"` або подібне при старті**
 CuPy встановлено, але бракує самих бібліотек CUDA. Виконайте

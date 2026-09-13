@@ -150,7 +150,8 @@ def main():
     print()
     if ok:
         print("Обов'язкові компоненти на місці — застосунок запуститься.")
-        print("Запуск:  python gui_app_comparison.py")
+        print("Запуск простого режиму:     run_tray.bat")
+        print("Запуск розширеного режиму:  run.bat")
     else:
         print("Є проблеми з обов'язковими компонентами (див. вище).")
     print()

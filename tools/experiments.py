@@ -78,7 +78,7 @@ def load_stimuli():
         path = os.path.join(STIM_DIR, f"{name}.png")
         if os.path.exists(path):
             images[name] = cv2.imread(path)
-    dash = os.path.join(ROOT, "dashboard.png")
+    dash = os.path.join(ROOT, "samples", "dashboard.png")
     if os.path.exists(dash):
         images['dashboard'] = cv2.imread(dash)
     if not images:

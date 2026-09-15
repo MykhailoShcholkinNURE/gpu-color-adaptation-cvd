@@ -1128,11 +1128,11 @@ class CVDComparisonApp:
             self.original_image, cvd_type, severity)
 
         self.alpha_var.set(best_alpha)
-        log(f"auto-alpha: {best_alpha:.2f} (min pairwise distance "
-            f"{best_score:.3f}, type={cvd_type})")
+        log(f"auto-alpha: {best_alpha:.2f} (min pairwise dE00 "
+            f"{best_score:.2f}, type={cvd_type})")
         self._set_status(f"Авто-α = {best_alpha:.2f} "
-                         f"(мін. попарна розрізнюваність {best_score:.3f}). "
-                         f"Обробка...")
+                         f"(мін. попарна розрізнюваність ΔE₀₀ = "
+                         f"{best_score:.2f}). Обробка...")
         self.process_image()
 
 

@@ -95,6 +95,10 @@ _RGB_TO_XYZ = np.array([[0.4124564, 0.3575761, 0.1804375],
                         [0.0193339, 0.1191920, 0.9503041]], dtype=np.float64)
 _D65 = np.array([0.95047, 1.00000, 1.08883])
 
+# One CIEDE2000 unit is a just-noticeable difference; above 10 two colours
+# are clearly different, which is what the correction must keep apart.
+NORMAL_VISIBLE_DE = 10.0
+
 
 def rgb_to_lab(rgb):
     """sRGB in [0,1] -> CIELAB. Accepts (..., 3) arrays."""
@@ -202,27 +206,28 @@ def optimal_alpha(image_bgr, cvd_type, severity, k=8, fallback=1.0):
     Content-dependent by construction, which is exactly why it cannot be
     baked into a static display LUT.
     """
-    palette = dominant_palette(image_bgr, k=k)
+    palette = np.clip(dominant_palette(image_bgr, k=k), 0, 1)
     m = get_cvd_matrix(cvd_type, severity)
 
-    # Only pairs a normal observer tells apart are worth preserving:
-    # without this filter, k-means on a low-variety screen returns
-    # near-duplicate centroids whose distance is ~0 for every alpha, and
-    # the search degenerates.
-    pairs = [(i, j) for i in range(len(palette))
-             for j in range(i + 1, len(palette))
-             if np.linalg.norm(palette[i] - palette[j]) > 0.15]
-    if not pairs:
+    # Only pairs a normal observer clearly tells apart are worth
+    # preserving: without this filter, k-means on a low-variety screen
+    # returns near-duplicate centroids whose distance is ~0 for every
+    # alpha, and the search degenerates.
+    first, second = np.triu_indices(len(palette), 1)
+    lab = rgb_to_lab(palette)
+    visible = delta_e_2000(lab[first], lab[second]) > NORMAL_VISIBLE_DE
+    first, second = first[visible], second[visible]
+    if first.size == 0:
         return round(float(fallback), 2), 0.0
 
-    def perceived(c):
-        return np.clip(m @ np.clip(c, 0, 1), 0, 1)
-
+    # CIEDE2000, not Euclidean RGB: the two metrics pick opposite optima
+    # on some interfaces (experiment 3), and only the perceptual one
+    # measures what the observer actually sees.
     best_alpha, best_score = 1.0, -1.0
-    for alpha in np.arange(0.0, 2.51, 0.1):
+    for alpha in np.arange(0.0, 2.5 + 1e-9, 0.1):
         d = get_daltonization_matrix(cvd_type, severity, alpha)
-        ps = [perceived(d @ c) for c in palette]
-        worst = min(np.linalg.norm(ps[i] - ps[j]) for i, j in pairs)
+        seen = rgb_to_lab(np.clip(np.clip(palette @ d.T, 0, 1) @ m.T, 0, 1))
+        worst = float(delta_e_2000(seen[first], seen[second]).min())
         if worst > best_score + 1e-6:
             best_score, best_alpha = worst, float(alpha)
     return round(best_alpha, 2), best_score

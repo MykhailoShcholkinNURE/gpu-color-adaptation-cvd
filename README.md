@@ -94,7 +94,7 @@ CUDA, інакше процес переходить на дискретний G
 
 ## Готовий exe (без встановлення Python)
 
-На сторінці [Releases](https://github.com/OBnure/gpu-color-adaptation-cvd/releases)
+На сторінці [Releases](https://github.com/MykhailoShcholkinNURE/gpu-color-adaptation-cvd/releases)
 лежать дві збірки, що запускаються без Python на Windows 10 2004+ / 11:
 
 | Файл | Для кого | Розмір |
@@ -123,7 +123,7 @@ CVD-Adapter.exe --selftest звіт.txt   перевірка складових 
 видавця – файли не підписано; «Докладніше → Виконати все одно».
 
 Зібрати самостійно: `pip install pyinstaller`, потім
-`python toolsuild_exe.py` (CPU) або `python toolsuild_exe.py --gpu`
+`python tools\build_exe.py` (CPU) або `python tools\build_exe.py --gpu`
 (GPU, потрібен встановлений CuPy – `python tools\install_gpu.py`).
 Результат – у папці `dist\`.
 
@@ -135,10 +135,10 @@ CVD-Adapter.exe --selftest звіт.txt   перевірка складових 
 (під час встановлення позначити **«Add Python to PATH»**).
 
 ```bat
-git clone https://github.com/OBnure/gpu-color-adaptation-cvd.git
+git clone https://github.com/MykhailoShcholkinNURE/gpu-color-adaptation-cvd.git
 cd gpu-color-adaptation-cvd
 python -m venv .venv
-.venv\Scriptsctivate
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -161,14 +161,14 @@ python tools\install_gpu.py
 
 ```bat
 python tools\check_env.py           стан пакетів, драйвера, виходів DXGI
-python toolserify_algorithms.py   відповідність коду математичній моделі
+python tools\verify_algorithms.py   відповідність коду математичній моделі
 ```
 
 ---
 
 ## Запуск
 
-З активованим середовищем (`.venv\Scriptsctivate`):
+З активованим середовищем (`.venv\Scripts\activate`):
 
 ```bat
 pythonw run_tray.py      простий режим — значок в області сповіщень

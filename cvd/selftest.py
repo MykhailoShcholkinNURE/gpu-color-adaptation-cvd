@@ -55,6 +55,47 @@ def run(report_path=None):
         return f"HD frame dalton+verify on CPU, mean {out.mean():.1f}"
     check("colour transform D(α), M(s)", transform)
 
+    def gpu_paths():
+        import numpy as np
+        from cvd import color, gpu
+        if not gpu.CUPY_AVAILABLE:
+            return f"skipped: {gpu.GPU_ERROR or gpu.GPU_MESSAGE}"
+        cp = gpu.cp
+        rng = np.random.default_rng(2)
+        frame = rng.integers(0, 256, (2160, 3840, 3), dtype=np.uint8)
+        d = color.get_daltonization_matrix('deutan', 1.0, 1.0)
+        ref = np.clip(frame.astype(np.float32).reshape(-1, 3)
+                      @ color.to_bgr(d).T, 0, 255).astype(np.uint8)
+        # 1) uint8 CUDA kernel of the screen filter (NVRTC)
+        assert gpu.CVD_KERNEL is not None, "CUDA kernel did not compile"
+        src = cp.asarray(frame)
+        dst = cp.empty_like(src)
+        gpu.cvd_kernel_apply(src, dst, color.to_bgr(d), frame.shape[0]
+                             * frame.shape[1])
+        cp.cuda.Stream.null.synchronize()
+        t0 = time.perf_counter()
+        for _ in range(5):
+            src.set(frame)
+            gpu.cvd_kernel_apply(src, dst, color.to_bgr(d),
+                                 frame.shape[0] * frame.shape[1])
+            out = cp.asnumpy(dst)
+        ms = (time.perf_counter() - t0) / 5 * 1000
+        diff = int(np.abs(out.reshape(-1, 3).astype(int) - ref).max())
+        assert diff <= 2, f"kernel differs from CPU by {diff}"
+        # 2) matrix method of the advanced mode (einsum -> cuBLAS)
+        m = cp.asarray(d, dtype=cp.float32)
+        img = cp.asarray(frame[:64, :64, ::-1], dtype=cp.float32) / 255.0
+        res = cp.asnumpy(cp.clip(cp.einsum('hwc,dc->hwd', img, m), 0, 1))
+        cpu = np.clip(frame[:64, :64, ::-1].astype(np.float32) / 255.0
+                      @ d.T, 0, 1)
+        assert np.abs(res - cpu).max() < 1e-4, "einsum mismatch"
+        name = cp.cuda.runtime.getDeviceProperties(0)['name'].decode()
+        return (f"{name}; 4K kernel incl. copies {ms:.1f} ms, "
+                f"max diff vs CPU {diff}; CLAHE kernel "
+                f"{'ok' if gpu.CLAHE_KERNEL is not None else 'MISSING'}; "
+                f"einsum ok")
+    check("GPU (CUDA kernel, cuBLAS)", gpu_paths)
+
     def auto_alpha():
         import numpy as np
         from cvd import color

@@ -16,7 +16,9 @@ try:
     import cupy as cp  # noqa: F811
     # The first allocation is what actually loads the CUDA runtime, so a
     # broken installation surfaces here rather than mid-stream.
-    _t = cp.random.random((512, 512), dtype=cp.float32)
+    # Deterministic data: cp.random would load cuRAND, a 57 MB library
+    # nothing else in the system needs (and the GPU exe leaves out).
+    _t = (cp.arange(512 * 512, dtype=cp.float32) % 255).reshape(512, 512)
     _ = cp.asnumpy(cp.matmul(_t, _t))
     cp.cuda.Stream.null.synchronize()
     CUPY_AVAILABLE = True

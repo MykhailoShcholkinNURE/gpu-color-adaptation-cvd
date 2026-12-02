@@ -123,7 +123,7 @@ class SettingsWindow(QWidget):
                                                    self.mod_amp_label))
 
         self.mod_freq = QSlider(Qt.Horizontal)
-        self.mod_freq.setRange(2, 40)          # 0.2 .. 4.0 Hz
+        self.mod_freq.setRange(2, 30)          # 0.2 .. 3.0 Hz (WCAG 2.3.1)
         self.mod_freq.valueChanged.connect(self._store)
         self.mod_freq_label = QLabel("2.0 Гц")
         form.addRow("Частота:", self._with_label(self.mod_freq,

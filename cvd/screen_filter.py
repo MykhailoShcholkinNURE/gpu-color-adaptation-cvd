@@ -16,6 +16,10 @@ import numpy as np
 from . import capture, color, gpu
 from .log import log
 
+# WCAG 2.3.1 "Three Flashes or Below Threshold": no more than three
+# flashes in any one-second period.
+MAX_MOD_FREQ = 3.0
+
 
 class ScreenFilter:
     """DXGI capture -> CUDA transform -> fullscreen click-through overlay.
@@ -94,12 +98,17 @@ class ScreenFilter:
         proportional to its error term S(I-M)x - confusable regions
         acquire temporal contrast while correctly perceived ones stay
         nearly still, and the visual system extracts the contour from
-        motion instead of colour. Frequency is capped at 4 Hz, well below
-        the 15-20 Hz band associated with photosensitive responses, and
-        the mode is off by default.
+        motion instead of colour. The mode is off by default.
+
+        Frequency is capped at MAX_MOD_FREQ: one modulation period is one
+        flash in the WCAG sense, and at the default amplitude the luminance
+        swing exceeds the WCAG general-flash threshold on up to ~46% of a
+        10-degree field (experiment 9), so only the "three flashes or
+        below" route of WCAG 2.3.1 keeps the mode safe.
         """
         s = self.settings
-        phase = (t * float(s.mod_freq)) % 1.0
+        freq = min(float(s.mod_freq), MAX_MOD_FREQ)
+        phase = (t * freq) % 1.0
         if s.mod_wave == "Синус":
             osc = np.sin(2 * np.pi * phase)
         elif s.mod_wave == "Трикутник":

@@ -1014,7 +1014,8 @@ class CVDComparisonApp:
         ttk.Label(frame, text="Частота, Гц:").grid(row=11, column=0,
                                                    sticky=tk.E, padx=4)
         self.rt_mod_freq_var = tk.DoubleVar(value=1.5)
-        ttk.Scale(frame, from_=0.2, to=4.0, variable=self.rt_mod_freq_var,
+        # Upper bound: WCAG 2.3.1, at most three flashes per second.
+        ttk.Scale(frame, from_=0.2, to=3.0, variable=self.rt_mod_freq_var,
                   orient=tk.HORIZONTAL, length=150
                   ).grid(row=11, column=1, padx=4, pady=2)
 

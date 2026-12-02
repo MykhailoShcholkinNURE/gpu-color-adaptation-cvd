@@ -354,11 +354,17 @@ class TrayApp(QObject):
             make_icon(True), 3000)
 
     def open_advanced(self):
-        root = os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__))))
-        script = os.path.join(root, "run_full.py")
+        # A frozen build has no separate interpreter: the exe restarts
+        # itself in the advanced mode instead.
+        if getattr(sys, 'frozen', False):
+            cmd, root = [sys.executable, "--full"], os.path.dirname(
+                sys.executable)
+        else:
+            root = os.path.dirname(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__))))
+            cmd = [sys.executable, os.path.join(root, "run_full.py")]
         try:
-            subprocess.Popen([sys.executable, script], cwd=root)
+            subprocess.Popen(cmd, cwd=root)
         except Exception as e:
             QMessageBox.warning(None, APP_NAME,
                                 f"Не вдалося запустити розширений режим:\n{e}")
